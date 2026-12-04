@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vender · Administrador · v1.0.6</title>
+<title>Vender · Administrador · v1.0.7</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#eef3ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#dbe4f0;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--shadow:0 14px 32px rgba(15,23,42,.09)}
@@ -61,18 +61,18 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
       </div>
 
       <div id="viewVentas">
-        <div class="toolbar"><input id="searchOwn" placeholder="Buscar en mis productos..." oninput="renderOwn()"><select id="ownFilter" onchange="renderOwn()"><option value="todos">Todos</option><option value="stock">Con stock</option><option value="agotados">Sin stock</option></select></div>
+        <div class="toolbar"><input id="searchOwn" placeholder="Buscar en mis productos..." oninput="renderOwn()"><select id="ownFilter" onchange="renderOwn()"><option value="todos">Todos</option><option value="stock">Con stock</option><option value="agotados">Sin stock</option></select><button class="btn-red" onclick="cambiarVista('historial')">🧾 Ver ventas y eliminar errores</button></div>
         <div class="table-wrap" id="ownTable"></div>
       </div>
 
       <div id="viewCatalogo" class="hidden">
-        <p class="muted">Importa productos publicados u ocultos del catálogo general. Se copia la ficha, pero no se comparte el stock ni el precio de Emilia/Bea. Al importar, el stock propio empieza en cero.</p>
+        <p class="muted">Importa productos publicados u ocultos del catálogo general. En los productos ocultos se copia el stock actual como stock inicial; después el inventario de administrador funciona de forma independiente. No se copian los precios de Emilia/Bea.</p>
         <div class="toolbar"><input id="searchCatalog" placeholder="Buscar producto del catálogo..." oninput="renderCatalog()"><select id="catalogFilter" onchange="renderCatalog()"><option value="todos">Todos</option><option value="publicados">Publicados en index</option><option value="ocultos">Ocultos del index</option><option value="pendientes">Todavía no importados</option></select></div>
         <div class="table-wrap" id="catalogTable"></div>
       </div>
 
       <div id="viewReservas" class="hidden"><div class="table-wrap" id="reservationsTable"></div></div>
-      <div id="viewHistorial" class="hidden"><div class="table-wrap" id="historyTable"></div></div>
+      <div id="viewHistorial" class="hidden"><p class="muted">Aquí puedes corregir ventas equivocadas. Al eliminar una venta se devuelve el stock de los productos que correspondan; en ventas de packs se devuelven todas sus piezas.</p><div class="table-wrap" id="historyTable"></div></div>
       <div id="viewPacks" class="hidden">
         <div class="card" style="box-shadow:none;background:#f8fafc;margin:12px 0">
           <h2 style="margin-top:0">Crear un pack</h2>
@@ -129,6 +129,7 @@ function startListeners(){
   onValue(ownRef,snap=>{
     const d=snap.val()||{};ownProducts=d.productos||{};sales=d.ventas||{};reservations=d.reservas||{};packs=d.packs||{};
     renderAll();
+    syncInitialHiddenStock();
   },e=>message('Error leyendo negocios/admin: '+e.message,true));
 }
 function imported(sourceId){return Object.values(ownProducts).some(p=>p?.sourceId===sourceId)}
@@ -139,24 +140,48 @@ async function syncInitialHiddenStock(){
  if(!admin())return;
  const tasks=[];
  for(const [ownId,own] of Object.entries(ownProducts)){
-  if(!own?.sourceId || own.stockOcultoInicialTransferido)continue;
+  if(!own?.sourceId || hiddenStockSyncInFlight.has(ownId))continue;
   const source=catalog[own.sourceId];
-  if(!source || !source.ocultoIndex || hiddenStockSyncInFlight.has(ownId))continue;
-  hiddenStockSyncInFlight.add(ownId);
-  const current=Math.max(0,Math.floor(Number(own.stock)||0));
+  if(!source || source.ocultoIndex!==true)continue;
+  const ownStock=Math.max(0,Math.floor(Number(own.stock)||0));
+  const sold=Math.max(0,Math.floor(Number(own.vendidos)||0));
+  const reserved=Math.max(0,Math.floor(Number(own.reservados)||0));
   const sourceStock=Math.max(0,Math.floor(Number(source.stock)||0));
-  const nextStock=current>0?current:sourceStock;
+  // Migración de productos importados antes de que se copiara correctamente el stock:
+  // solo transferir si aún no tienen stock y nunca se han vendido ni reservado.
+  const needsInitialTransfer=own.stockOcultoInicialTransferido!==true ||
+    (ownStock===0 && sold===0 && reserved===0 && sourceStock>0);
+  if(!needsInitialTransfer)continue;
+  if(ownStock>0 || sold>0 || reserved>0) {
+   if(own.stockOcultoInicialTransferido!==true) {
+    await update(ref(db,`negocios/admin/productos/${ownId}`),{
+     stockOcultoInicialTransferido:true,
+     stockOcultoInicialTransferidoEn:Date.now()
+    });
+   }
+   continue;
+  }
+  if(sourceStock<=0){
+   if(own.stockOcultoInicialTransferido!==true){
+    await update(ref(db,`negocios/admin/productos/${ownId}`),{
+     stockOcultoInicialTransferido:true,
+     stockOcultoInicialTransferidoEn:Date.now()
+    });
+   }
+   continue;
+  }
+  hiddenStockSyncInFlight.add(ownId);
   tasks.push(update(ref(db,`negocios/admin/productos/${ownId}`),{
-   stock:nextStock,
+   stock:sourceStock,
    stockOcultoInicialTransferido:true,
    stockOcultoInicialTransferidoEn:Date.now(),
    updatedAt:Date.now()
   }).then(()=>{
-   ownProducts[ownId]={...own,stock:nextStock,stockOcultoInicialTransferido:true};
+   ownProducts[ownId]={...own,stock:sourceStock,stockOcultoInicialTransferido:true};
   }).catch(e=>message(`No se pudo transferir el stock inicial de ${own.nombre||'un producto'}: ${e.message}`,true))
    .finally(()=>hiddenStockSyncInFlight.delete(ownId)));
  }
- if(tasks.length){await Promise.all(tasks);renderAll();}
+ if(tasks.length){await Promise.all(tasks);renderAll();message('Stock inicial de productos ocultos sincronizado con tu inventario.');}
 }
 
 window.renderCatalog=()=>{
@@ -168,13 +193,27 @@ window.importProduct=async sourceId=>{
  if(!admin())return;
  const p=catalog[sourceId];if(!p)return message('El producto ya no existe en el catálogo.',true);
  if(imported(sourceId))return message('Ese producto ya está importado.');
- const hidden=!!p.ocultoIndex;const initialStock=hidden?Math.max(0,Math.floor(Number(p.stock)||0)):0;const record={sourceId,nombre:p.nombre||'Producto',imagen:p.imagen||'',imagenesReferencia:Array.isArray(p.imagenesReferencia)?p.imagenesReferencia.filter(Boolean):[],precioVenta:0,stock:initialStock,reservados:0,vendidos:0,activo:true,stockOcultoInicialTransferido:hidden,stockOcultoInicialTransferidoEn:hidden?Date.now():null,createdAt:Date.now()};
+ const hidden=!!p.ocultoIndex;const initialStock=hidden?Math.max(0,Math.floor(Number(p.stock)||0)):0;const record={sourceId,nombre:p.nombre||'Producto',imagen:p.imagen||'',imagenesReferencia:Array.isArray(p.imagenesReferencia)?p.imagenesReferencia.filter(Boolean):[],precioVenta:0,stock:initialStock,reservados:0,vendidos:0,activo:true,stockOcultoInicialTransferido:hidden&&initialStock>0,stockOcultoInicialTransferidoEn:hidden&&initialStock>0?Date.now():null,createdAt:Date.now()};
  try{await set(push(ref(db,'negocios/admin/productos')),record);message(hidden?`Producto "${record.nombre}" importado con ${initialStock} unidades de stock inicial.`:`Producto "${record.nombre}" importado. Configura tu precio y stock.`)}catch(e){message('No se pudo importar: '+e.message,true)}
 };
 window.renderOwn=()=>{
  const q=($('searchOwn')?.value||'').trim().toLocaleLowerCase('es'),f=$('ownFilter')?.value||'todos';
- const rows=Object.entries(ownProducts).filter(([id,p])=>p&&p.activo!==false&&p.nombre?.toLocaleLowerCase('es').includes(q)).filter(([id,p])=>f==='stock'?Number(p.stock)>0:f==='agotados'?Number(p.stock)<=0:true);
- $('ownTable').innerHTML=rows.length?`<table><thead><tr><th>Foto</th><th>Producto</th><th>Stock</th><th>Reservados</th><th>Vendidos</th><th>Tu precio</th><th>Operaciones</th></tr></thead><tbody>${rows.map(([id,p])=>`<tr><td>${p.imagen?`<img src="${esc(p.imagen)}">`:'—'}</td><td><strong>${esc(p.nombre)}</strong><div class="muted">Producto importado · inventario propio</div></td><td><input id="stock-${id}" type="number" min="0" step="1" value="${Number(p.stock||0)}" style="width:72px;padding:8px;border:1px solid #dbe4f0;border-radius:8px"><button class="btn-light" onclick="saveStock('${id}')">Guardar</button></td><td>${Number(p.reservados||0)}</td><td>${Number(p.vendidos||0)}</td><td><strong>${money(p.precioVenta)}</strong><br><button class="btn-light" onclick="editPrice('${id}')">Editar precio</button></td><td><div class="actions"><input id="qty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad"><button class="btn-green" onclick="sell('${id}')">Vender</button><button class="btn-amber" onclick="reserve('${id}')">Reservar</button></div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No hay productos en tu inventario. Importa productos desde la pestaña correspondiente.</div>';
+ const productRows=Object.entries(ownProducts)
+  .filter(([id,p])=>p&&p.activo!==false&&p.nombre?.toLocaleLowerCase('es').includes(q))
+  .filter(([id,p])=>f==='stock'?Number(p.stock)>0:f==='agotados'?Number(p.stock)<=0:true)
+  .map(([id,p])=>`<tr><td>${p.imagen?`<img src="${esc(p.imagen)}">`:'—'}</td><td><strong>${esc(p.nombre)}</strong><div class="muted">Producto · inventario propio</div></td><td><input id="stock-${id}" type="number" min="0" step="1" value="${Number(p.stock||0)}" style="width:72px;padding:8px;border:1px solid #dbe4f0;border-radius:8px"><button class="btn-light" onclick="saveStock('${id}')">Guardar</button></td><td>${Number(p.reservados||0)}</td><td>${Number(p.vendidos||0)}</td><td><strong>${money(p.precioVenta)}</strong><br><button class="btn-light" onclick="editPrice('${id}')">Editar precio</button></td><td><div class="actions"><input id="qty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad"><button class="btn-green" onclick="sell('${id}')">Vender</button><button class="btn-amber" onclick="reserve('${id}')">Reservar</button></div></td></tr>`);
+ const packRows=Object.entries(packs)
+  .filter(([id,p])=>p&&p.activo!==false&&p.nombre?.toLocaleLowerCase('es').includes(q))
+  .map(([id,p])=>({id,p,available:packAvailable(p)}))
+  .filter(x=>f==='stock'?x.available>0:f==='agotados'?x.available<=0:true)
+  .map(({id,p,available})=>{
+   const first=ownProducts[p.items?.[0]?.productoId];
+   const sold=Object.values(sales).filter(v=>v?.tipo==='pack'&&v.packId===id).reduce((n,v)=>n+Number(v.cantidad||0),0);
+   const detail=(p.items||[]).map(it=>`${esc(ownProducts[it.productoId]?.nombre||'Producto')} × ${Number(it.cantidad||1)}`).join(' · ');
+   return `<tr><td>${first?.imagen?`<img src="${esc(first.imagen)}">`:'📦'}</td><td><strong>📦 ${esc(p.nombre)}</strong><div class="muted">Pack · ${detail}</div></td><td><strong>${available>0?available+' packs':'SIN STOCK'}</strong></td><td>—</td><td>${sold}</td><td><strong>${money(p.precio)}</strong><br><span class="muted">Precio del pack</span></td><td><div class="actions"><input id="packqty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad de packs"><button class="btn-green" ${available<1?'disabled':''} onclick="sellPack('${id}')">Vender pack</button><button class="btn-light" onclick="cambiarVista('packs')">Editar pack</button></div></td></tr>`;
+  });
+ const rows=[...productRows,...packRows];
+ $('ownTable').innerHTML=rows.length?`<table><thead><tr><th>Foto</th><th>Producto</th><th>Stock</th><th>Reservados</th><th>Vendidos</th><th>Tu precio</th><th>Operaciones</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:'<div class="empty">No hay productos ni packs en tu inventario. Importa productos o crea un pack.</div>';
 };
 window.saveStock=async id=>{if(!admin())return;const n=Math.floor(Number($(`stock-${id}`).value));if(!Number.isFinite(n)||n<0)return message('Stock no válido.',true);try{await update(ref(db,`negocios/admin/productos/${id}`),{stock:n,updatedAt:Date.now()});message('Stock propio actualizado.')}catch(e){message(e.message,true)}};
 window.editPrice=async id=>{if(!admin())return;const p=ownProducts[id];const v=prompt(`Tu precio de venta para ${p.nombre} (€):`,Number(p.precioVenta||0).toFixed(2));if(v===null)return;const n=Number(v.replace(',','.'));if(!Number.isFinite(n)||n<0)return message('Precio no válido.',true);try{await update(ref(db,`negocios/admin/productos/${id}`),{precioVenta:n,updatedAt:Date.now()});message('Tu precio de venta se ha actualizado.')}catch(e){message(e.message,true)}};
@@ -211,7 +250,7 @@ function renderReservations(){
 }
 function renderHistory(){
  const rows=Object.entries(sales).sort((a,b)=>Number(b[1]?.fecha||0)-Number(a[1]?.fecha||0));
- $('historyTable').innerHTML=rows.length?`<table><thead><tr><th>Fecha</th><th>Producto</th><th>Unidades</th><th>Precio de venta</th><th>Total</th><th>Origen</th><th>Acciones</th></tr></thead><tbody>${rows.map(([id,v])=>`<tr><td>${new Date(Number(v.fecha||0)).toLocaleString('es-ES')}</td><td>${esc(v.nombre)}</td><td>${Number(v.cantidad||0)}</td><td>${money(v.precioUnitario)}</td><td><strong>${money(v.total)}</strong></td><td>${v.tipo==='reserva'?'Reserva':v.tipo==='pack'?'Pack':'Venta directa'}</td><td><button class="btn-red" onclick="deleteSale('${id}')">Eliminar venta</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no has registrado ventas.</div>';
+ $('historyTable').innerHTML=rows.length?`<table><thead><tr><th>Fecha</th><th>Producto</th><th>Unidades</th><th>Precio de venta</th><th>Total</th><th>Origen</th><th>Acciones</th></tr></thead><tbody>${rows.map(([id,v])=>`<tr><td>${new Date(Number(v.fecha||0)).toLocaleString('es-ES')}</td><td>${esc(v.nombre)}</td><td>${Number(v.cantidad||0)}</td><td>${money(v.precioUnitario)}</td><td><strong>${money(v.total)}</strong></td><td>${v.tipo==='reserva'?'Reserva':v.tipo==='pack'?'Pack':'Venta directa'}</td><td><button class="btn-red" onclick="deleteSale('${id}')">🗑️ Eliminar y devolver stock</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no has registrado ventas.</div>';
 }
 // Gestión de packs: el stock vendible se calcula con el componente más limitante.
 function refreshPackProductOptions(){
