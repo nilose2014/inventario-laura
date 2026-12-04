@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vender · Administrador · v1.0.8</title>
+<title>Vender · Administrador · v1.0.9</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#eef3ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#dbe4f0;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--shadow:0 14px 32px rgba(15,23,42,.09)}
@@ -18,7 +18,7 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button{background:#e2e8f0;color:#334155}.tabs button.active{background:var(--blue);color:#fff}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.toolbar input,.toolbar select{padding:10px;border:1px solid var(--border);border-radius:9px;min-width:170px}.toolbar input{flex:1}
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:900px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #e8edf5;vertical-align:middle}th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}td img{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#f1f5f9}.product-name{font-weight:800}.muted{color:var(--muted);font-size:12px}.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.actions input{width:65px;padding:8px;border:1px solid var(--border);border-radius:8px}.btn-green{background:var(--green)}.btn-red{background:var(--red)}.btn-amber{background:var(--amber)}.btn-light{background:#e2e8f0;color:#334155}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed #cbd5e1;border-radius:12px}
-.drag-label{display:inline-block;margin-left:8px;color:#2563eb;font-weight:700}.dragging{opacity:.45}#ownTable tbody tr[draggable=true]{cursor:grab}#ownTable tbody tr[draggable=true]:active{cursor:grabbing}.hidden{display:none!important}.pill{display:inline-block;padding:3px 7px;border-radius:20px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800}
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.58);z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px}.product-modal{width:min(760px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.28);padding:22px}.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.modal-product{display:flex;align-items:center;gap:15px;margin:12px 0 18px}.modal-product img{width:96px;height:96px;object-fit:cover;border-radius:12px}.modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.modal-action{border:1px solid var(--border);border-radius:12px;padding:13px}.modal-action h3{margin:0 0 8px;font-size:15px}.modal-action input{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;margin:5px 0 8px}.modal-sales{margin-top:16px}.modal-sales table{min-width:560px}.modal-close{background:#e2e8f0;color:#334155}.clickable-product{cursor:pointer}.clickable-product:hover strong{text-decoration:underline;color:#1d4ed8}.drag-label{display:inline-block;margin-left:8px;color:#2563eb;font-weight:700}.dragging{opacity:.45}#ownTable tbody tr[draggable=true]{cursor:grab}#ownTable tbody tr[draggable=true]:active{cursor:grabbing}.hidden{display:none!important}.pill{display:inline-block;padding:3px 7px;border-radius:20px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800}
 @media(max-width:850px){body{padding:12px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:13px}}
 @media(max-width:450px){.summary{grid-template-columns:1fr 1fr}.metric strong{font-size:19px}}
 </style>
@@ -85,6 +85,20 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
       </div>
     </section>
   </main>
+</div>
+
+<div id="productModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeProductModal()">
+  <section class="product-modal" role="dialog" aria-modal="true" aria-labelledby="modalProductName">
+    <div class="modal-head"><div><h2 id="modalProductName" style="margin:0">Producto</h2><p id="modalProductSubtitle" class="muted"></p></div><button class="modal-close" onclick="closeProductModal()">✕ Cerrar</button></div>
+    <div class="modal-product"><img id="modalProductImage" src="" alt=""><div><div id="modalProductStock"></div><div id="modalProductPrice"></div></div></div>
+    <div class="modal-grid">
+      <div class="modal-action"><h3>🛒 Vender</h3><input id="modalQty" type="number" min="1" step="1" value="1"><button class="btn-green" onclick="modalSell()">Registrar venta</button></div>
+      <div class="modal-action"><h3>📌 Reservar</h3><input id="modalReserveQty" type="number" min="1" step="1" value="1"><button class="btn-amber" onclick="modalReserve()">Crear reserva</button></div>
+      <div class="modal-action"><h3>📦 Editar existencias</h3><input id="modalStock" type="number" min="0" step="1"><button class="btn-light" onclick="modalSaveStock()">Guardar stock</button></div>
+      <div class="modal-action"><h3>💶 Editar precio de venta</h3><input id="modalPrice" type="number" min="0" step="0.01"><button class="btn-light" onclick="modalSavePrice()">Guardar precio</button></div>
+    </div>
+    <div class="modal-sales"><h3>Ventas de este producto</h3><div id="modalSalesList"></div></div>
+  </section>
 </div>
 
 <script type="module">
@@ -229,11 +243,11 @@ window.renderOwn=()=>{
  const htmlRows=rows.map(r=>{
   if(r.type==='producto'){
    const p=r.p,id=r.id;
-   return `<tr draggable="true" data-order-key="${esc(r.key)}" ondragstart="dragOwnStart(event)" ondragover="dragOwnOver(event)" ondrop="dragOwnDrop(event)" ondragend="dragOwnEnd(event)"><td>${p.imagen?`<img src="${esc(p.imagen)}">`:'—'}</td><td><strong>${esc(p.nombre)}</strong><div class="muted">Producto · inventario propio <span class="drag-label">↕ Arrastrar</span></div></td><td><input id="stock-${id}" type="number" min="0" step="1" value="${Number(p.stock||0)}" style="width:72px;padding:8px;border:1px solid #dbe4f0;border-radius:8px"><button class="btn-light" onclick="saveStock('${id}')">Guardar</button></td><td>${Number(p.reservados||0)}</td><td>${Number(p.vendidos||0)}</td><td><strong>${money(p.precioVenta)}</strong><br><button class="btn-light" onclick="editPrice('${id}')">Editar precio</button></td><td><div class="actions"><input id="qty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad"><button class="btn-green" onclick="sell('${id}')">Vender</button><button class="btn-amber" onclick="reserve('${id}')">Reservar</button></div></td></tr>`;
+   return `<tr draggable="true" data-order-key="${esc(r.key)}" ondragstart="dragOwnStart(event)" ondragover="dragOwnOver(event)" ondrop="dragOwnDrop(event)" ondragend="dragOwnEnd(event)"><td><span class="clickable-product" onclick="openProductModal('producto','${id}')">${p.imagen?`<img src="${esc(p.imagen)}" alt="${esc(p.nombre)}">`:'—'}</span></td><td class="clickable-product" onclick="openProductModal('producto','${id}')"><strong>${esc(p.nombre)}</strong><div class="muted">Producto · inventario propio <span class="drag-label">↕ Arrastrar</span> · Pulsa para abrir</div></td><td><input id="stock-${id}" type="number" min="0" step="1" value="${Number(p.stock||0)}" style="width:72px;padding:8px;border:1px solid #dbe4f0;border-radius:8px"><button class="btn-light" onclick="saveStock('${id}')">Guardar</button></td><td>${Number(p.reservados||0)}</td><td>${Number(p.vendidos||0)}</td><td><strong>${money(p.precioVenta)}</strong><br><button class="btn-light" onclick="editPrice('${id}')">Editar precio</button></td><td><div class="actions"><input id="qty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad"><button class="btn-green" onclick="sell('${id}')">Vender</button><button class="btn-amber" onclick="reserve('${id}')">Reservar</button></div></td></tr>`;
   }
   const p=r.p, id=r.id, first=ownProducts[p.items?.[0]?.productoId];
   const detail=(p.items||[]).map(it=>`${esc(ownProducts[it.productoId]?.nombre||'Producto')} × ${Number(it.cantidad||1)}`).join(' · ');
-  return `<tr draggable="true" data-order-key="${esc(r.key)}" ondragstart="dragOwnStart(event)" ondragover="dragOwnOver(event)" ondrop="dragOwnDrop(event)" ondragend="dragOwnEnd(event)"><td>${first?.imagen?`<img src="${esc(first.imagen)}">`:'📦'}</td><td><strong>📦 ${esc(p.nombre)}</strong><div class="muted">Pack · ${detail} <span class="drag-label">↕ Arrastrar</span></div></td><td><strong>${r.stock>0?r.stock+' packs':'SIN STOCK'}</strong></td><td>—</td><td>${r.sold}</td><td><strong>${money(p.precio)}</strong><br><span class="muted">Precio del pack</span></td><td><div class="actions"><input id="packqty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad de packs"><button class="btn-green" ${r.stock<1?'disabled':''} onclick="sellPack('${id}')">Vender pack</button><button class="btn-light" onclick="cambiarVista('packs')">Editar pack</button></div></td></tr>`;
+  return `<tr draggable="true" data-order-key="${esc(r.key)}" ondragstart="dragOwnStart(event)" ondragover="dragOwnOver(event)" ondrop="dragOwnDrop(event)" ondragend="dragOwnEnd(event)"><td><span class="clickable-product" onclick="openProductModal('pack','${id}')">${first?.imagen?`<img src="${esc(first.imagen)}" alt="${esc(p.nombre)}">`:'📦'}</span></td><td class="clickable-product" onclick="openProductModal('pack','${id}')"><strong>📦 ${esc(p.nombre)}</strong><div class="muted">Pack · ${detail} <span class="drag-label">↕ Arrastrar</span> · Pulsa para abrir</div></td><td><strong>${r.stock>0?r.stock+' packs':'SIN STOCK'}</strong></td><td>—</td><td>${r.sold}</td><td><strong>${money(p.precio)}</strong><br><span class="muted">Precio del pack</span></td><td><div class="actions"><input id="packqty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad de packs"><button class="btn-green" ${r.stock<1?'disabled':''} onclick="sellPack('${id}')">Vender pack</button><button class="btn-light" onclick="cambiarVista('packs')">Editar pack</button></div></td></tr>`;
  });
  $('ownTable').innerHTML=htmlRows.length?`<table><thead><tr><th>Foto</th><th>Producto</th><th>Stock</th><th>Reservados</th><th>Vendidos</th><th>Tu precio</th><th>Operaciones</th></tr></thead><tbody>${htmlRows.join('')}</tbody></table>`:'<div class="empty">No hay productos ni packs en tu inventario. Importa productos o crea un pack.</div>';
  $('sortHint').textContent=sort==='manual'?'Puedes arrastrar las filas para guardar tu propio orden. El orden manual se guarda en tu cuenta de administrador.':'Orden automático activo. Selecciona “Orden manual” para arrastrar y guardar tu propio orden.';
@@ -377,6 +391,70 @@ function renderMetrics(){
  $('metricSold').textContent=ps.reduce((a,p)=>a+Number(p?.vendidos||0),0);
  $('metricRevenue').textContent=money(ss.reduce((a,s)=>a+Number(s?.total||0),0));
 }
+
+let activeModalType=null,activeModalId=null;
+window.openProductModal=(type,id)=>{
+ if(!admin())return;
+ activeModalType=type;activeModalId=id;
+ const isPack=type==='pack',p=isPack?packs[id]:ownProducts[id];if(!p)return;
+ $('modalProductName').textContent=(isPack?'📦 ':'')+(p.nombre||'Producto');
+ $('modalProductSubtitle').textContent=isPack?'Pack de productos':'Producto del inventario propio';
+ $('modalProductImage').src=isPack?(ownProducts[p.items?.[0]?.productoId]?.imagen||''): (p.imagen||'');
+ $('modalProductImage').style.display=$('modalProductImage').src?'block':'none';
+ const stock=isPack?packAvailable(p):Number(p.stock||0);
+ $('modalProductStock').textContent=isPack?`Disponibilidad: ${stock>0?stock+' packs':'SIN STOCK'}`:`Stock: ${stock} · Reservados: ${Number(p.reservados||0)} · Vendidos: ${Number(p.vendidos||0)}`;
+ $('modalProductPrice').textContent=`Tu precio: ${money(isPack?p.precio:p.precioVenta)}`;
+ $('modalQty').value='1';$('modalReserveQty').value='1';
+ $('modalStock').value=isPack?'':Number(p.stock||0);
+ $('modalPrice').value=Number(isPack?p.precio:p.precioVenta||0);
+ ['modalReserveQty','modalStock','modalPrice'].forEach(id=>$(''+id).closest('.modal-action').style.display=isPack?'none':'block');
+ $('modalSalesList').innerHTML=renderModalSales(type,id);
+ $('productModal').classList.remove('hidden');
+};
+window.closeProductModal=()=>{$('productModal').classList.add('hidden');activeModalType=null;activeModalId=null;};
+function renderModalSales(type,id){
+ const matching=Object.entries(sales).filter(([sid,v])=>type==='pack'?(v?.tipo==='pack'&&v.packId===id):(v?.productoId===id||(v?.tipo==='pack'&&Array.isArray(v.items)&&v.items.some(it=>it.productoId===id))));
+ if(!matching.length)return '<p class="muted">Todavía no hay ventas registradas para este elemento.</p>';
+ return `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Venta</th><th>Unidades</th><th>Total</th><th></th></tr></thead><tbody>${matching.sort((a,b)=>Number(b[1].fecha||0)-Number(a[1].fecha||0)).map(([sid,v])=>`<tr><td>${new Date(Number(v.fecha||0)).toLocaleString('es-ES')}</td><td>${esc(v.nombre||'Venta')}</td><td>${Number(v.cantidad||0)}</td><td>${money(v.total)}</td><td><button class="btn-red" onclick="deleteSaleFromModal('${sid}')">Eliminar venta</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+window.deleteSaleFromModal=async saleId=>{
+ await window.deleteSale(saleId);
+ if(activeModalType&&activeModalId){
+  $('modalSalesList').innerHTML=renderModalSales(activeModalType,activeModalId);
+  const p=activeModalType==='pack'?packs[activeModalId]:ownProducts[activeModalId];
+  if(p){const stock=activeModalType==='pack'?packAvailable(p):Number(p.stock||0);$('modalProductStock').textContent=activeModalType==='pack'?`Disponibilidad: ${stock>0?stock+' packs':'SIN STOCK'}`:`Stock: ${stock} · Reservados: ${Number(p.reservados||0)} · Vendidos: ${Number(p.vendidos||0)}`;}
+ }
+};
+window.modalSell=async()=>{
+ if(activeModalType==='pack'){
+  const n=Math.max(1,Math.floor(Number($('modalQty').value)||1));
+  const field=$(`packqty-${activeModalId}`);if(field)field.value=String(n);
+  await window.sellPack(activeModalId);return;
+ }
+ const field=$(`qty-${activeModalId}`);if(field)field.value=$('modalQty').value;
+ await window.sell(activeModalId);
+};
+window.modalReserve=async()=>{
+ if(activeModalType!=='producto')return;
+ const field=$(`qty-${activeModalId}`);if(field)field.value=$('modalReserveQty').value;
+ await window.reserve(activeModalId);
+};
+window.modalSaveStock=async()=>{
+ if(activeModalType!=='producto')return;
+ const n=Math.floor(Number($('modalStock').value));
+ if(!Number.isFinite(n)||n<0)return message('Stock no válido.',true);
+ try{await update(ref(db,`negocios/admin/productos/${activeModalId}`),{stock:n,updatedAt:Date.now()});message('Stock propio actualizado.');}
+ catch(e){message(e.message,true)}
+};
+window.modalSavePrice=async()=>{
+ const n=Number(String($('modalPrice').value).replace(',','.'));
+ if(!Number.isFinite(n)||n<0)return message('Precio no válido.',true);
+ try{
+  if(activeModalType==='pack')await update(ref(db,`negocios/admin/packs/${activeModalId}`),{precio:Number(n.toFixed(2)),updatedAt:Date.now()});
+  else await update(ref(db,`negocios/admin/productos/${activeModalId}`),{precioVenta:Number(n.toFixed(2)),updatedAt:Date.now()});
+  message('Precio actualizado.');
+ }catch(e){message(e.message,true)}
+};
 function renderAll(){if(!admin())return;renderOwn();renderCatalog();renderReservations();renderHistory();renderPacks();renderMetrics()}
 onAuthStateChanged(auth,user=>{
  if(user?.email?.toLowerCase()===ADMIN_EMAIL){$('app').classList.remove('hidden');$('loginPanel').classList.add('hidden');message(`Administrador conectado: ${user.email}. Los datos de esta página se guardan exclusivamente en negocios/admin.`);startListeners()}
