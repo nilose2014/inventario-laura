@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vender · Administrador · v1.0.3</title>
+<title>Vender · Administrador · v1.0.5</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#eef3ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#dbe4f0;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--shadow:0 14px 32px rgba(15,23,42,.09)}
@@ -57,6 +57,7 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
         <button id="tabCatalog" onclick="cambiarVista('catalogo')">📚 Importar del catálogo</button>
         <button id="tabReservations" onclick="cambiarVista('reservas')">📌 Mis reservas</button>
         <button id="tabHistory" onclick="cambiarVista('historial')">🧾 Historial de ventas</button>
+        <button id="tabPacks" onclick="cambiarVista('packs')">📦 Packs</button>
       </div>
 
       <div id="viewVentas">
@@ -72,6 +73,16 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
 
       <div id="viewReservas" class="hidden"><div class="table-wrap" id="reservationsTable"></div></div>
       <div id="viewHistorial" class="hidden"><div class="table-wrap" id="historyTable"></div></div>
+      <div id="viewPacks" class="hidden">
+        <div class="card" style="box-shadow:none;background:#f8fafc;margin:12px 0">
+          <h2 style="margin-top:0">Crear un pack</h2>
+          <p class="muted">Define qué productos individuales forman el pack, cuántas unidades lleva de cada uno y su precio de venta. El stock del pack se calcula automáticamente según las piezas disponibles.</p>
+          <div class="pack-builder"><label>Nombre del pack<input id="packName" placeholder="Ej. Pack de bienvenida"></label><label>Precio del pack (€)<input id="packPrice" type="number" min="0" step="0.01" value="0"></label></div>
+          <div id="packLines"></div>
+          <div class="actions"><button class="btn-light" onclick="addPackLine()">＋ Añadir producto</button><button class="btn-green" onclick="createPack()">Guardar pack</button></div>
+        </div>
+        <h2>Packs disponibles</h2><div id="packsList"></div>
+      </div>
     </section>
   </main>
 </div>
@@ -94,7 +105,7 @@ const ADMIN_EMAIL='nilose2014@gmail.com';
 const appFirebase=initializeApp(firebaseConfig);
 const db=getDatabase(appFirebase);
 const auth=getAuth(appFirebase);
-let catalog={}, ownProducts={}, sales={}, reservations={}, view='ventas', listenersStarted=false;
+let catalog={}, ownProducts={}, sales={}, reservations={}, packs={}, view='ventas', listenersStarted=false;\nconst hiddenStockSyncInFlight=new Set();
 
 const $=id=>document.getElementById(id);
 const money=n=>`${Number(n||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})} €`;
@@ -107,19 +118,46 @@ window.cerrarSesion=async()=>{await signOut(auth);location.href='index.html'};
 window.cambiarVista=(next)=>{
   if(!admin())return;
   view=next;
-  ['ventas','catalogo','reservas','historial'].forEach(k=>$('view'+({ventas:'Ventas',catalogo:'Catalogo',reservas:'Reservas',historial:'Historial'}[k])).classList.toggle('hidden',k!==next));
-  $('tabSales').classList.toggle('active',next==='ventas');$('tabCatalog').classList.toggle('active',next==='catalogo');$('tabReservations').classList.toggle('active',next==='reservas');$('tabHistory').classList.toggle('active',next==='historial');
+  ['ventas','catalogo','reservas','historial','packs'].forEach(k=>$('view'+({ventas:'Ventas',catalogo:'Catalogo',reservas:'Reservas',historial:'Historial',packs:'Packs'}[k])).classList.toggle('hidden',k!==next));
+  $('tabSales').classList.toggle('active',next==='ventas');$('tabCatalog').classList.toggle('active',next==='catalogo');$('tabReservations').classList.toggle('active',next==='reservas');$('tabHistory').classList.toggle('active',next==='historial');$('tabPacks').classList.toggle('active',next==='packs');
   renderAll();
 };
 function startListeners(){
   if(listenersStarted)return;listenersStarted=true;
-  onValue(ref(db,'productos'),snap=>{catalog=snap.val()||{};renderCatalog()});
+  onValue(ref(db,'productos'),snap=>{catalog=snap.val()||{};renderCatalog();syncInitialHiddenStock()});
   onValue(ownRef,snap=>{
-    const d=snap.val()||{};ownProducts=d.productos||{};sales=d.ventas||{};reservations=d.reservas||{};
+    const d=snap.val()||{};ownProducts=d.productos||{};sales=d.ventas||{};reservations=d.reservas||{};packs=d.packs||{};
     renderAll();
   },e=>message('Error leyendo negocios/admin: '+e.message,true));
 }
 function imported(sourceId){return Object.values(ownProducts).some(p=>p?.sourceId===sourceId)}
+// Los productos ocultos del catálogo general son los que se incorporan con su stock inicial.
+// La transferencia es de una sola vez: después, el stock de Vender Admin es independiente
+// para que las ventas no se repongan automáticamente desde el catálogo original.
+async function syncInitialHiddenStock(){
+ if(!admin())return;
+ const tasks=[];
+ for(const [ownId,own] of Object.entries(ownProducts)){
+  if(!own?.sourceId || own.stockOcultoInicialTransferido)continue;
+  const source=catalog[own.sourceId];
+  if(!source || !source.ocultoIndex || hiddenStockSyncInFlight.has(ownId))continue;
+  hiddenStockSyncInFlight.add(ownId);
+  const current=Math.max(0,Math.floor(Number(own.stock)||0));
+  const sourceStock=Math.max(0,Math.floor(Number(source.stock)||0));
+  const nextStock=current>0?current:sourceStock;
+  tasks.push(update(ref(db,`negocios/admin/productos/${ownId}`),{
+   stock:nextStock,
+   stockOcultoInicialTransferido:true,
+   stockOcultoInicialTransferidoEn:Date.now(),
+   updatedAt:Date.now()
+  }).then(()=>{
+   ownProducts[ownId]={...own,stock:nextStock,stockOcultoInicialTransferido:true};
+  }).catch(e=>message(`No se pudo transferir el stock inicial de ${own.nombre||'un producto'}: ${e.message}`,true))
+   .finally(()=>hiddenStockSyncInFlight.delete(ownId)));
+ }
+ if(tasks.length){await Promise.all(tasks);renderAll();}
+}
+
 window.renderCatalog=()=>{
  const q=($('searchCatalog')?.value||'').trim().toLocaleLowerCase('es'),f=$('catalogFilter')?.value||'todos';
  const rows=Object.entries(catalog).filter(([id,p])=>{if(!p?.nombre)return false;const hidden=!!p.ocultoIndex,done=imported(id);if(f==='publicados'&&hidden)return false;if(f==='ocultos'&&!hidden)return false;if(f==='pendientes'&&done)return false;return p.nombre.toLocaleLowerCase('es').includes(q)}).sort((a,b)=>a[1].nombre.localeCompare(b[1].nombre,'es'));
@@ -129,8 +167,8 @@ window.importProduct=async sourceId=>{
  if(!admin())return;
  const p=catalog[sourceId];if(!p)return message('El producto ya no existe en el catálogo.',true);
  if(imported(sourceId))return message('Ese producto ya está importado.');
- const record={sourceId,nombre:p.nombre||'Producto',imagen:p.imagen||'',imagenesReferencia:Array.isArray(p.imagenesReferencia)?p.imagenesReferencia.filter(Boolean):[],precioVenta:0,stock:0,reservados:0,vendidos:0,activo:true,createdAt:Date.now()};
- try{await set(push(ref(db,'negocios/admin/productos')),record);message(`Producto "${record.nombre}" importado. Configura tu precio y stock.`)}catch(e){message('No se pudo importar: '+e.message,true)}
+ const hidden=!!p.ocultoIndex;const initialStock=hidden?Math.max(0,Math.floor(Number(p.stock)||0)):0;const record={sourceId,nombre:p.nombre||'Producto',imagen:p.imagen||'',imagenesReferencia:Array.isArray(p.imagenesReferencia)?p.imagenesReferencia.filter(Boolean):[],precioVenta:0,stock:initialStock,reservados:0,vendidos:0,activo:true,stockOcultoInicialTransferido:hidden,stockOcultoInicialTransferidoEn:hidden?Date.now():null,createdAt:Date.now()};
+ try{await set(push(ref(db,'negocios/admin/productos')),record);message(hidden?`Producto "${record.nombre}" importado con ${initialStock} unidades de stock inicial.`:`Producto "${record.nombre}" importado. Configura tu precio y stock.`)}catch(e){message('No se pudo importar: '+e.message,true)}
 };
 window.renderOwn=()=>{
  const q=($('searchOwn')?.value||'').trim().toLocaleLowerCase('es'),f=$('ownFilter')?.value||'todos';
@@ -163,7 +201,7 @@ window.cancelReservation=async rid=>{
 window.completeReservation=async rid=>{
  if(!admin())return;const r=reservations[rid];if(!r||r.estado!=='pendiente')return;const p=ownProducts[r.productoId];const price=Number(p?.precioVenta||0);try{
  const tx=await adjustProduct(r.productoId,a=>{if(!a||Number(a.reservados||0)<Number(r.cantidad||0))return;a.reservados-=Number(r.cantidad||0);a.vendidos=Number(a.vendidos||0)+Number(r.cantidad||0);return a});if(!tx.committed)return message('No se pudo completar la reserva.',true);
- const total=Number((price*Number(r.cantidad||0)).toFixed(2));await set(push(ref(db,'negocios/admin/ventas')),{productoId:r.productoId,nombre:r.nombre,cantidad:r.cantidad,precioUnitario:price,total,fecha:Date.now(),tipo:'reserva'});await update(ref(db,`negocios/admin/reservas/${rid}`),{estado:'vendida',actualizada:Date.now()});message('Reserva marcada como vendida.');
+ const total=Number((price*Number(r.cantidad||0)).toFixed(2));await set(push(ref(db,'negocios/admin/ventas')),{productoId:r.productoId,nombre:r.nombre,cantidad:r.cantidad,precioUnitario:price,total,fecha:Date.now(),tipo:'reserva',reservaId:rid});await update(ref(db,`negocios/admin/reservas/${rid}`),{estado:'vendida',actualizada:Date.now()});message('Reserva marcada como vendida.');
  }catch(e){message(e.message,true)}
 };
 function renderReservations(){
@@ -172,7 +210,75 @@ function renderReservations(){
 }
 function renderHistory(){
  const rows=Object.entries(sales).sort((a,b)=>Number(b[1]?.fecha||0)-Number(a[1]?.fecha||0));
- $('historyTable').innerHTML=rows.length?`<table><thead><tr><th>Fecha</th><th>Producto</th><th>Unidades</th><th>Precio de venta</th><th>Total</th><th>Origen</th></tr></thead><tbody>${rows.map(([id,v])=>`<tr><td>${new Date(Number(v.fecha||0)).toLocaleString('es-ES')}</td><td>${esc(v.nombre)}</td><td>${Number(v.cantidad||0)}</td><td>${money(v.precioUnitario)}</td><td><strong>${money(v.total)}</strong></td><td>${v.tipo==='reserva'?'Reserva':'Venta directa'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no has registrado ventas.</div>';
+ $('historyTable').innerHTML=rows.length?`<table><thead><tr><th>Fecha</th><th>Producto</th><th>Unidades</th><th>Precio de venta</th><th>Total</th><th>Origen</th><th>Acciones</th></tr></thead><tbody>${rows.map(([id,v])=>`<tr><td>${new Date(Number(v.fecha||0)).toLocaleString('es-ES')}</td><td>${esc(v.nombre)}</td><td>${Number(v.cantidad||0)}</td><td>${money(v.precioUnitario)}</td><td><strong>${money(v.total)}</strong></td><td>${v.tipo==='reserva'?'Reserva':v.tipo==='pack'?'Pack':'Venta directa'}</td><td><button class="btn-red" onclick="deleteSale('${id}')">Eliminar venta</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no has registrado ventas.</div>';
+}
+// Gestión de packs: el stock vendible se calcula con el componente más limitante.
+function refreshPackProductOptions(){
+ const options=Object.entries(ownProducts).filter(([id,p])=>p&&p.activo!==false).map(([id,p])=>`<option value="${esc(id)}">${esc(p.nombre||'Producto')}</option>`).join('');
+ document.querySelectorAll('#packLines .pack-product').forEach(select=>{const previous=select.value;select.innerHTML=options||'<option value="">No hay productos</option>';if([...select.options].some(o=>o.value===previous))select.value=previous;});
+}
+window.addPackLine=()=>{
+ const host=$('packLines');const row=document.createElement('div');row.className='pack-line';
+ const options=Object.entries(ownProducts).filter(([id,p])=>p&&p.activo!==false).map(([id,p])=>`<option value="${esc(id)}">${esc(p.nombre||'Producto')}</option>`).join('');
+ row.innerHTML=`<select class="pack-product">${options||'<option value="">No hay productos</option>'}</select><input class="pack-qty" type="number" min="1" step="1" value="1" aria-label="Unidades por pack"><button class="btn-red" type="button" onclick="this.parentElement.remove()">Quitar</button>`;
+ host.appendChild(row);
+};
+function packAvailable(pack){
+ const items=Array.isArray(pack?.items)?pack.items:[];if(!items.length)return 0;
+ return Math.max(0,Math.min(...items.map(it=>{const p=ownProducts[it.productoId];const per=Math.max(1,Number(it.cantidad||1));return p?Math.floor(Number(p.stock||0)/per):0})));
+}
+window.createPack=async()=>{
+ if(!admin())return;const nombre=$('packName').value.trim(),precio=Number(String($('packPrice').value).replace(',','.'));
+ if(!nombre)return message('Escribe un nombre para el pack.',true);if(!Number.isFinite(precio)||precio<0)return message('El precio del pack no es válido.',true);
+ const items=[...document.querySelectorAll('#packLines .pack-line')].map(row=>({productoId:row.querySelector('.pack-product').value,cantidad:Math.floor(Number(row.querySelector('.pack-qty').value))})).filter(it=>it.productoId&&it.cantidad>0);
+ if(!items.length)return message('Añade al menos un producto y una cantidad válida.',true);
+ const merged={};for(const it of items)merged[it.productoId]=(merged[it.productoId]||0)+it.cantidad;
+ const normalized=Object.entries(merged).map(([productoId,cantidad])=>({productoId,cantidad}));
+ const pack={nombre,precio:Number(precio.toFixed(2)),items:normalized,activo:true,createdAt:Date.now()};
+ try{await set(push(ref(db,'negocios/admin/packs')),pack);$('packName').value='';$('packPrice').value='0';$('packLines').innerHTML='';message(`Pack "${nombre}" guardado. Su stock se calcula automáticamente.`)}catch(e){message('No se pudo guardar el pack: '+e.message,true)}
+};
+window.sellPack=async packId=>{
+ if(!admin())return;const pack=packs[packId];if(!pack)return;const qty=Math.floor(Number($(`packqty-${packId}`)?.value||1));if(!Number.isFinite(qty)||qty<1)return message('Cantidad de packs no válida.',true);
+ const saleItems=(pack.items||[]).map(it=>({productoId:it.productoId,cantidad:Number(it.cantidad||1)*qty,nombre:ownProducts[it.productoId]?.nombre||'Producto'}));
+ if(!saleItems.length)return message('El pack no contiene productos.',true);
+ try{
+  const tx=await runTransaction(ref(db,'negocios/admin/productos'),current=>{
+   if(!current)return;const next={...current};
+   for(const it of saleItems){const p=next[it.productoId];if(!p||Number(p.stock||0)<it.cantidad)return;}
+   for(const it of saleItems){const p={...next[it.productoId]};p.stock=Number(p.stock||0)-it.cantidad;p.vendidos=Number(p.vendidos||0)+it.cantidad;p.updatedAt=Date.now();next[it.productoId]=p;}
+   return next;
+  });
+  if(!tx.committed)return message('Pack sin stock suficiente. No se ha descontado ninguna pieza.',true);
+  const total=Number((Number(pack.precio||0)*qty).toFixed(2));
+  await set(push(ref(db,'negocios/admin/ventas')),{tipo:'pack',packId,nombre:pack.nombre,cantidad:qty,precioUnitario:Number(pack.precio||0),total,items:saleItems,fecha:Date.now()});
+  message(`Venta registrada: ${qty} × ${pack.nombre} · ${money(total)}`);
+ }catch(e){message('Error vendiendo el pack: '+e.message,true)}
+};
+window.deleteSale=async saleId=>{
+ if(!admin())return;const sale=sales[saleId];if(!sale)return;
+ if(!confirm(`¿Eliminar esta venta de "${sale.nombre||'producto'}" por ${money(sale.total)}? Se devolverán las unidades al inventario cuando corresponda.`))return;
+ try{
+  const tx=await runTransaction(ownRef,current=>{
+   if(!current||!current.ventas||!current.ventas[saleId])return;
+   const d={...current,productos:{...(current.productos||{})},ventas:{...(current.ventas||{})},reservas:{...(current.reservas||{})}};
+   const v=d.ventas[saleId];
+   // Si procede de una reserva, se reabre la reserva y las unidades vuelven a quedar reservadas.
+   if(v.tipo==='reserva'&&v.reservaId&&d.reservas[v.reservaId]){
+    const r={...d.reservas[v.reservaId]};const p=d.productos[v.productoId];if(p){p.reservados=Number(p.reservados||0)+Number(v.cantidad||0);p.vendidos=Math.max(0,Number(p.vendidos||0)-Number(v.cantidad||0));d.productos[v.productoId]=p;}r.estado='pendiente';r.actualizada=Date.now();d.reservas[v.reservaId]=r;
+   }else{
+    const restore=(id,n)=>{const p=d.productos[id];if(!p)return;p.stock=Number(p.stock||0)+Number(n||0);p.vendidos=Math.max(0,Number(p.vendidos||0)-Number(n||0));p.updatedAt=Date.now();d.productos[id]=p;};
+    if(v.tipo==='pack'&&Array.isArray(v.items)){for(const it of v.items)restore(it.productoId,it.cantidad);}
+    else restore(v.productoId,v.cantidad);
+   }
+   delete d.ventas[saleId];return d;
+  });
+  if(!tx.committed)return message('No se pudo eliminar: la venta ya no existe o los datos han cambiado.',true);
+  message('Venta eliminada y existencias corregidas.');
+ }catch(e){message('No se pudo eliminar la venta: '+e.message,true)}
+};
+function renderPacks(){
+ const rows=Object.entries(packs).filter(([id,p])=>p&&p.activo!==false);
+ $('packsList').innerHTML=rows.length?rows.map(([id,p])=>{const available=packAvailable(p);const detail=(p.items||[]).map(it=>`${esc(ownProducts[it.productoId]?.nombre||'Producto eliminado')} × ${Number(it.cantidad||1)}`).join(' · ');return `<div class="pack-card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3>${esc(p.nombre)}</h3><div class="muted">${detail}</div><strong>${money(p.precio)}</strong></div><div style="min-width:220px"><div class="${available>0?'':'stock-out'}">${available>0?`Stock disponible: ${available} pack(s)`:'SIN STOCK'}</div><div class="actions" style="margin-top:8px"><input id="packqty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad de packs"><button class="btn-green" ${available<1?'disabled':''} onclick="sellPack('${id}')">Vender pack</button></div></div></div></div>`}).join(''):'<div class="empty">Todavía no has creado packs.</div>';
 }
 function renderMetrics(){
  const ps=Object.values(ownProducts),ss=Object.values(sales);
@@ -181,7 +287,7 @@ function renderMetrics(){
  $('metricSold').textContent=ps.reduce((a,p)=>a+Number(p?.vendidos||0),0);
  $('metricRevenue').textContent=money(ss.reduce((a,s)=>a+Number(s?.total||0),0));
 }
-function renderAll(){if(!admin())return;renderOwn();renderCatalog();renderReservations();renderHistory();renderMetrics()}
+function renderAll(){if(!admin())return;renderOwn();renderCatalog();renderReservations();renderHistory();renderPacks();renderMetrics()}
 onAuthStateChanged(auth,user=>{
  if(user?.email?.toLowerCase()===ADMIN_EMAIL){$('app').classList.remove('hidden');$('loginPanel').classList.add('hidden');message(`Administrador conectado: ${user.email}. Los datos de esta página se guardan exclusivamente en negocios/admin.`);startListeners()}
  else{$('app').classList.add('hidden');$('loginPanel').classList.remove('hidden');if(user)message('Esta cuenta no tiene acceso al negocio del administrador.',true)}
