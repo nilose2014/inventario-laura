@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vender · Administrador · v1.0.9</title>
+<title>Vender · Administrador · v1.1.1</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#eef3ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#dbe4f0;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--shadow:0 14px 32px rgba(15,23,42,.09)}
@@ -18,8 +18,8 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button{background:#e2e8f0;color:#334155}.tabs button.active{background:var(--blue);color:#fff}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.toolbar input,.toolbar select{padding:10px;border:1px solid var(--border);border-radius:9px;min-width:170px}.toolbar input{flex:1}
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:900px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #e8edf5;vertical-align:middle}th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}td img{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#f1f5f9}.product-name{font-weight:800}.muted{color:var(--muted);font-size:12px}.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.actions input{width:65px;padding:8px;border:1px solid var(--border);border-radius:8px}.btn-green{background:var(--green)}.btn-red{background:var(--red)}.btn-amber{background:var(--amber)}.btn-light{background:#e2e8f0;color:#334155}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed #cbd5e1;border-radius:12px}
-.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.58);z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px}.product-modal{width:min(760px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.28);padding:22px}.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.modal-product{display:flex;align-items:center;gap:15px;margin:12px 0 18px}.modal-product img{width:96px;height:96px;object-fit:cover;border-radius:12px}.modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.modal-action{border:1px solid var(--border);border-radius:12px;padding:13px}.modal-action h3{margin:0 0 8px;font-size:15px}.modal-action input{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;margin:5px 0 8px}.modal-sales{margin-top:16px}.modal-sales table{min-width:560px}.modal-close{background:#e2e8f0;color:#334155}.clickable-product{cursor:pointer}.clickable-product:hover strong{text-decoration:underline;color:#1d4ed8}.drag-label{display:inline-block;margin-left:8px;color:#2563eb;font-weight:700}.dragging{opacity:.45}#ownTable tbody tr[draggable=true]{cursor:grab}#ownTable tbody tr[draggable=true]:active{cursor:grabbing}.hidden{display:none!important}.pill{display:inline-block;padding:3px 7px;border-radius:20px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800}
-@media(max-width:850px){body{padding:12px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:13px}}
+.manual-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.manual-product-grid label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:#475569}.manual-product-grid input{padding:10px;border:1px solid var(--border);border-radius:9px;min-width:0;width:100%}.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.58);z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px}.product-modal{width:min(760px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.28);padding:22px}.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.modal-product{display:flex;align-items:center;gap:15px;margin:12px 0 18px}.modal-product img{width:96px;height:96px;object-fit:cover;border-radius:12px}.modal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}.modal-action{border:1px solid var(--border);border-radius:12px;padding:13px}.modal-action h3{margin:0 0 8px;font-size:15px}.modal-action input{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;margin:5px 0 8px}.modal-sales{margin-top:16px}.modal-sales table{min-width:560px}.modal-close{background:#e2e8f0;color:#334155}.clickable-product{cursor:pointer}.clickable-product:hover strong{text-decoration:underline;color:#1d4ed8}.drag-label{display:inline-block;margin-left:8px;color:#2563eb;font-weight:700}.dragging{opacity:.45}#ownTable tbody tr[draggable=true]{cursor:grab}#ownTable tbody tr[draggable=true]:active{cursor:grabbing}.hidden{display:none!important}.pill{display:inline-block;padding:3px 7px;border-radius:20px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800}
+@media(max-width:650px){.manual-product-grid{grid-template-columns:1fr}}@media(max-width:850px){body{padding:12px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:13px}}
 @media(max-width:450px){.summary{grid-template-columns:1fr 1fr}.metric strong{font-size:19px}}
 </style>
 </head>
@@ -61,7 +61,18 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
       </div>
 
       <div id="viewVentas">
-        <div class="toolbar"><input id="searchOwn" placeholder="Buscar en mis productos..." oninput="renderOwn()"><select id="ownFilter" onchange="renderOwn()"><option value="todos">Todos</option><option value="stock">Con stock</option><option value="agotados">Sin stock</option></select><select id="ownSort" onchange="renderOwn()" title="Ordenar productos"><option value="manual">Orden manual (arrastra para ordenar)</option><option value="name-asc">Nombre: A–Z</option><option value="name-desc">Nombre: Z–A</option><option value="stock-desc">Stock: mayor a menor</option><option value="stock-asc">Stock: menor a mayor</option><option value="price-desc">Precio: mayor a menor</option><option value="price-asc">Precio: menor a mayor</option><option value="sold-desc">Más vendidos</option><option value="sold-asc">Menos vendidos</option></select><button class="btn-red" onclick="cambiarVista('historial')">🧾 Ver ventas y eliminar errores</button></div><p class="muted" id="sortHint">Puedes arrastrar las filas para guardar tu propio orden. El orden manual se guarda en tu cuenta de administrador.</p>
+        <div class="toolbar"><input id="searchOwn" placeholder="Buscar en mis productos..." oninput="renderOwn()"><select id="ownFilter" onchange="renderOwn()"><option value="todos">Todos</option><option value="stock">Con stock</option><option value="agotados">Sin stock</option></select><select id="ownSort" onchange="renderOwn()" title="Ordenar productos"><option value="manual">Orden manual (arrastra para ordenar)</option><option value="name-asc">Nombre: A–Z</option><option value="name-desc">Nombre: Z–A</option><option value="stock-desc">Stock: mayor a menor</option><option value="stock-asc">Stock: menor a mayor</option><option value="price-desc">Precio: mayor a menor</option><option value="price-asc">Precio: menor a mayor</option><option value="sold-desc">Más vendidos</option><option value="sold-asc">Menos vendidos</option></select><button class="btn-green" onclick="toggleManualProductForm()">＋ Añadir producto manualmente</button><button class="btn-red" onclick="cambiarVista('historial')">🧾 Ver ventas y eliminar errores</button></div>
+        <section id="manualProductForm" class="card hidden" style="box-shadow:none;background:#f8fafc;margin:12px 0">
+          <h3 style="margin-top:0">Añadir producto a mi inventario</h3>
+          <p class="muted">Crea un producto directamente en Vender Admin, sin importarlo del catálogo general. Su stock y precio serán independientes.</p>
+          <div class="manual-product-grid">
+            <label>Nombre del producto<input id="manualProductName" type="text" maxlength="120" placeholder="Ej. Llavero personalizado"></label>
+            <label>Stock inicial<input id="manualProductStock" type="number" min="0" step="1" value="0"></label>
+            <label>Tu precio de venta (€)<input id="manualProductPrice" type="number" min="0" step="0.01" value="0"></label>
+            <label>Imagen (URL, opcional)<input id="manualProductImage" type="url" placeholder="https://..."></label>
+          </div>
+          <div class="actions"><button class="btn-green" onclick="createManualProduct()">Guardar producto</button><button class="btn-light" onclick="toggleManualProductForm(false)">Cancelar</button></div>
+        </section><p class="muted" id="sortHint">Puedes arrastrar las filas para guardar tu propio orden. El orden manual se guarda en tu cuenta de administrador.</p>
         <div class="table-wrap" id="ownTable"></div>
       </div>
 
@@ -97,6 +108,7 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
       <div class="modal-action"><h3>📦 Editar existencias</h3><input id="modalStock" type="number" min="0" step="1"><button class="btn-light" onclick="modalSaveStock()">Guardar stock</button></div>
       <div class="modal-action"><h3>💶 Editar precio de venta</h3><input id="modalPrice" type="number" min="0" step="0.01"><button class="btn-light" onclick="modalSavePrice()">Guardar precio</button></div>
     </div>
+    <div id="modalDeleteProduct" class="modal-action" style="border-color:#fecaca;background:#fff7f7;margin-top:14px"><h3>🗑️ Eliminar producto</h3><p class="muted">El producto se eliminará de tu inventario. El historial de ventas se conservará.</p><button class="btn-red" onclick="deleteCurrentProduct()">Eliminar producto</button></div>
     <div class="modal-sales"><h3>Ventas de este producto</h3><div id="modalSalesList"></div></div>
   </section>
 </div>
@@ -202,6 +214,32 @@ window.renderCatalog=()=>{
  const q=($('searchCatalog')?.value||'').trim().toLocaleLowerCase('es'),f=$('catalogFilter')?.value||'todos';
  const rows=Object.entries(catalog).filter(([id,p])=>{if(!p?.nombre)return false;const hidden=!!p.ocultoIndex,done=imported(id);if(f==='publicados'&&hidden)return false;if(f==='ocultos'&&!hidden)return false;if(f==='pendientes'&&done)return false;return p.nombre.toLocaleLowerCase('es').includes(q)}).sort((a,b)=>a[1].nombre.localeCompare(b[1].nombre,'es'));
  $('catalogTable').innerHTML=rows.length?`<table><thead><tr><th>Foto</th><th>Producto</th><th>Estado catálogo</th><th>Precio catálogo</th><th>Acción</th></tr></thead><tbody>${rows.map(([id,p])=>`<tr><td>${p.imagen?`<img src="${esc(p.imagen)}">`:'—'}</td><td><strong>${esc(p.nombre)}</strong></td><td>${p.ocultoIndex?'Oculto del index':'Publicado'}</td><td>${money(p.laura)}</td><td>${imported(id)?'<span class="pill">Importado</span>':`<button class="btn-green" onclick="importProduct('${id}')">＋ Importar</button>`}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No hay productos para mostrar.</div>';
+};
+
+window.toggleManualProductForm=(show)=>{
+ const panel=$('manualProductForm');if(!panel)return;
+ const visible=typeof show==='boolean'?show:panel.classList.contains('hidden');
+ panel.classList.toggle('hidden',!visible);
+ if(visible)$('manualProductName').focus();
+};
+window.createManualProduct=async()=>{
+ if(!admin())return;
+ const nombre=$('manualProductName').value.trim();
+ const stock=Number($('manualProductStock').value);
+ const precioVenta=Number(String($('manualProductPrice').value).replace(',','.'));
+ const imagen=$('manualProductImage').value.trim();
+ if(!nombre)return message('Escribe el nombre del producto.',true);
+ if(!Number.isInteger(stock)||stock<0)return message('El stock inicial debe ser un número entero igual o mayor que cero.',true);
+ if(!Number.isFinite(precioVenta)||precioVenta<0)return message('El precio de venta no es válido.',true);
+ if(imagen){try{const u=new URL(imagen);if(!['http:','https:'].includes(u.protocol))throw new Error();}catch{return message('La URL de la imagen no es válida.',true);}}
+ const record={nombre,stock,precioVenta:Number(precioVenta.toFixed(2)),imagen,stockInicialManual:true,origen:'manual',reservados:0,vendidos:0,activo:true,createdAt:Date.now(),updatedAt:Date.now()};
+ try{
+  const productRef=push(ref(db,'negocios/admin/productos'));
+  await set(productRef,record);
+  $('manualProductName').value='';$('manualProductStock').value='0';$('manualProductPrice').value='0';$('manualProductImage').value='';
+  toggleManualProductForm(false);
+  message(`Producto "${nombre}" añadido a tu inventario.`);
+ }catch(e){message('No se pudo añadir el producto: '+e.message,true);}
 };
 window.importProduct=async sourceId=>{
  if(!admin())return;
@@ -409,6 +447,7 @@ window.openProductModal=(type,id)=>{
  $('modalPrice').value=Number(isPack?p.precio:p.precioVenta||0);
  ['modalReserveQty','modalStock','modalPrice'].forEach(id=>$(''+id).closest('.modal-action').style.display=isPack?'none':'block');
  $('modalSalesList').innerHTML=renderModalSales(type,id);
+ $('modalDeleteProduct').style.display=isPack?'none':'block';
  $('productModal').classList.remove('hidden');
 };
 window.closeProductModal=()=>{$('productModal').classList.add('hidden');activeModalType=null;activeModalId=null;};
@@ -424,6 +463,25 @@ window.deleteSaleFromModal=async saleId=>{
   const p=activeModalType==='pack'?packs[activeModalId]:ownProducts[activeModalId];
   if(p){const stock=activeModalType==='pack'?packAvailable(p):Number(p.stock||0);$('modalProductStock').textContent=activeModalType==='pack'?`Disponibilidad: ${stock>0?stock+' packs':'SIN STOCK'}`:`Stock: ${stock} · Reservados: ${Number(p.reservados||0)} · Vendidos: ${Number(p.vendidos||0)}`;}
  }
+};
+
+window.deleteCurrentProduct=async()=>{
+ if(!admin()||activeModalType!=='producto'||!activeModalId)return;
+ const id=activeModalId,p=ownProducts[id];if(!p)return;
+ const pending=Object.values(reservations).some(r=>r?.productoId===id&&r.estado==='pendiente');
+ if(pending)return message('No puedes eliminar este producto porque tiene reservas pendientes. Cancélalas o complétalas primero.',true);
+ const usedByPacks=Object.entries(packs).filter(([pid,pack])=>pack?.activo!==false&&(pack.items||[]).some(it=>it.productoId===id));
+ if(usedByPacks.length)return message('No puedes eliminar este producto porque forma parte de packs activos. Edita o elimina primero esos packs.',true);
+ const relatedSales=Object.values(sales).filter(v=>v?.productoId===id||(v?.tipo==='pack'&&Array.isArray(v.items)&&v.items.some(it=>it.productoId===id))).length;
+ const warning=relatedSales
+  ? `¿Eliminar "${p.nombre}" de tu inventario? Tiene ${relatedSales} venta(s) en el historial. Las ventas se conservarán, pero ya no podrás operar con este producto.`
+  : `¿Eliminar "${p.nombre}" de tu inventario? Esta acción no se puede deshacer.`;
+ if(!confirm(warning))return;
+ try{
+  await set(ref(db,`negocios/admin/productos/${id}`),null);
+  closeProductModal();
+  message('Producto eliminado de tu inventario. El historial de ventas se ha conservado.');
+ }catch(e){message('No se pudo eliminar el producto: '+e.message,true);}
 };
 window.modalSell=async()=>{
  if(activeModalType==='pack'){
