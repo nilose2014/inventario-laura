@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vender · Administrador · v1.0.7</title>
+<title>Vender · Administrador · v1.0.8</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#eef3ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#dbe4f0;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--shadow:0 14px 32px rgba(15,23,42,.09)}
@@ -18,7 +18,7 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button{background:#e2e8f0;color:#334155}.tabs button.active{background:var(--blue);color:#fff}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.toolbar input,.toolbar select{padding:10px;border:1px solid var(--border);border-radius:9px;min-width:170px}.toolbar input{flex:1}
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:900px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #e8edf5;vertical-align:middle}th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}td img{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#f1f5f9}.product-name{font-weight:800}.muted{color:var(--muted);font-size:12px}.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.actions input{width:65px;padding:8px;border:1px solid var(--border);border-radius:8px}.btn-green{background:var(--green)}.btn-red{background:var(--red)}.btn-amber{background:var(--amber)}.btn-light{background:#e2e8f0;color:#334155}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed #cbd5e1;border-radius:12px}
-.hidden{display:none!important}.pill{display:inline-block;padding:3px 7px;border-radius:20px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800}
+.drag-label{display:inline-block;margin-left:8px;color:#2563eb;font-weight:700}.dragging{opacity:.45}#ownTable tbody tr[draggable=true]{cursor:grab}#ownTable tbody tr[draggable=true]:active{cursor:grabbing}.hidden{display:none!important}.pill{display:inline-block;padding:3px 7px;border-radius:20px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800}
 @media(max-width:850px){body{padding:12px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:13px}}
 @media(max-width:450px){.summary{grid-template-columns:1fr 1fr}.metric strong{font-size:19px}}
 </style>
@@ -61,7 +61,7 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
       </div>
 
       <div id="viewVentas">
-        <div class="toolbar"><input id="searchOwn" placeholder="Buscar en mis productos..." oninput="renderOwn()"><select id="ownFilter" onchange="renderOwn()"><option value="todos">Todos</option><option value="stock">Con stock</option><option value="agotados">Sin stock</option></select><button class="btn-red" onclick="cambiarVista('historial')">🧾 Ver ventas y eliminar errores</button></div>
+        <div class="toolbar"><input id="searchOwn" placeholder="Buscar en mis productos..." oninput="renderOwn()"><select id="ownFilter" onchange="renderOwn()"><option value="todos">Todos</option><option value="stock">Con stock</option><option value="agotados">Sin stock</option></select><select id="ownSort" onchange="renderOwn()" title="Ordenar productos"><option value="manual">Orden manual (arrastra para ordenar)</option><option value="name-asc">Nombre: A–Z</option><option value="name-desc">Nombre: Z–A</option><option value="stock-desc">Stock: mayor a menor</option><option value="stock-asc">Stock: menor a mayor</option><option value="price-desc">Precio: mayor a menor</option><option value="price-asc">Precio: menor a mayor</option><option value="sold-desc">Más vendidos</option><option value="sold-asc">Menos vendidos</option></select><button class="btn-red" onclick="cambiarVista('historial')">🧾 Ver ventas y eliminar errores</button></div><p class="muted" id="sortHint">Puedes arrastrar las filas para guardar tu propio orden. El orden manual se guarda en tu cuenta de administrador.</p>
         <div class="table-wrap" id="ownTable"></div>
       </div>
 
@@ -105,7 +105,7 @@ const ADMIN_EMAIL='nilose2014@gmail.com';
 const appFirebase=initializeApp(firebaseConfig);
 const db=getDatabase(appFirebase);
 const auth=getAuth(appFirebase);
-let catalog={}, ownProducts={}, sales={}, reservations={}, packs={}, view='ventas', listenersStarted=false;
+let catalog={}, ownProducts={}, sales={}, reservations={}, packs={}, productOrder=[], view='ventas', listenersStarted=false, draggedOwnKey=null, lastOwnRows=[];
 const hiddenStockSyncInFlight=new Set();
 
 const $=id=>document.getElementById(id);
@@ -127,7 +127,7 @@ function startListeners(){
   if(listenersStarted)return;listenersStarted=true;
   onValue(ref(db,'productos'),snap=>{catalog=snap.val()||{};renderCatalog();syncInitialHiddenStock()});
   onValue(ownRef,snap=>{
-    const d=snap.val()||{};ownProducts=d.productos||{};sales=d.ventas||{};reservations=d.reservas||{};packs=d.packs||{};
+    const d=snap.val()||{};ownProducts=d.productos||{};sales=d.ventas||{};reservations=d.reservas||{};packs=d.packs||{};productOrder=Array.isArray(d.ordenProductos)?d.ordenProductos:[];
     renderAll();
     syncInitialHiddenStock();
   },e=>message('Error leyendo negocios/admin: '+e.message,true));
@@ -197,24 +197,74 @@ window.importProduct=async sourceId=>{
  try{await set(push(ref(db,'negocios/admin/productos')),record);message(hidden?`Producto "${record.nombre}" importado con ${initialStock} unidades de stock inicial.`:`Producto "${record.nombre}" importado. Configura tu precio y stock.`)}catch(e){message('No se pudo importar: '+e.message,true)}
 };
 window.renderOwn=()=>{
- const q=($('searchOwn')?.value||'').trim().toLocaleLowerCase('es'),f=$('ownFilter')?.value||'todos';
- const productRows=Object.entries(ownProducts)
-  .filter(([id,p])=>p&&p.activo!==false&&p.nombre?.toLocaleLowerCase('es').includes(q))
-  .filter(([id,p])=>f==='stock'?Number(p.stock)>0:f==='agotados'?Number(p.stock)<=0:true)
-  .map(([id,p])=>`<tr><td>${p.imagen?`<img src="${esc(p.imagen)}">`:'—'}</td><td><strong>${esc(p.nombre)}</strong><div class="muted">Producto · inventario propio</div></td><td><input id="stock-${id}" type="number" min="0" step="1" value="${Number(p.stock||0)}" style="width:72px;padding:8px;border:1px solid #dbe4f0;border-radius:8px"><button class="btn-light" onclick="saveStock('${id}')">Guardar</button></td><td>${Number(p.reservados||0)}</td><td>${Number(p.vendidos||0)}</td><td><strong>${money(p.precioVenta)}</strong><br><button class="btn-light" onclick="editPrice('${id}')">Editar precio</button></td><td><div class="actions"><input id="qty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad"><button class="btn-green" onclick="sell('${id}')">Vender</button><button class="btn-amber" onclick="reserve('${id}')">Reservar</button></div></td></tr>`);
- const packRows=Object.entries(packs)
-  .filter(([id,p])=>p&&p.activo!==false&&p.nombre?.toLocaleLowerCase('es').includes(q))
-  .map(([id,p])=>({id,p,available:packAvailable(p)}))
-  .filter(x=>f==='stock'?x.available>0:f==='agotados'?x.available<=0:true)
-  .map(({id,p,available})=>{
-   const first=ownProducts[p.items?.[0]?.productoId];
-   const sold=Object.values(sales).filter(v=>v?.tipo==='pack'&&v.packId===id).reduce((n,v)=>n+Number(v.cantidad||0),0);
-   const detail=(p.items||[]).map(it=>`${esc(ownProducts[it.productoId]?.nombre||'Producto')} × ${Number(it.cantidad||1)}`).join(' · ');
-   return `<tr><td>${first?.imagen?`<img src="${esc(first.imagen)}">`:'📦'}</td><td><strong>📦 ${esc(p.nombre)}</strong><div class="muted">Pack · ${detail}</div></td><td><strong>${available>0?available+' packs':'SIN STOCK'}</strong></td><td>—</td><td>${sold}</td><td><strong>${money(p.precio)}</strong><br><span class="muted">Precio del pack</span></td><td><div class="actions"><input id="packqty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad de packs"><button class="btn-green" ${available<1?'disabled':''} onclick="sellPack('${id}')">Vender pack</button><button class="btn-light" onclick="cambiarVista('packs')">Editar pack</button></div></td></tr>`;
-  });
- const rows=[...productRows,...packRows];
- $('ownTable').innerHTML=rows.length?`<table><thead><tr><th>Foto</th><th>Producto</th><th>Stock</th><th>Reservados</th><th>Vendidos</th><th>Tu precio</th><th>Operaciones</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:'<div class="empty">No hay productos ni packs en tu inventario. Importa productos o crea un pack.</div>';
+ const q=($('searchOwn')?.value||'').trim().toLocaleLowerCase('es'),f=$('ownFilter')?.value||'todos',sort=$('ownSort')?.value||'manual';
+ const rows=[];
+ Object.entries(ownProducts).forEach(([id,p])=>{
+  if(!p||p.activo===false||!(p.nombre||'').toLocaleLowerCase('es').includes(q))return;
+  const stock=Math.max(0,Number(p.stock)||0);
+  if(f==='stock'&&stock<=0)return;if(f==='agotados'&&stock>0)return;
+  rows.push({key:'producto:'+id,type:'producto',id,p,name:p.nombre||'',stock,price:Number(p.precioVenta)||0,sold:Number(p.vendidos)||0,reserved:Number(p.reservados)||0});
+ });
+ Object.entries(packs).forEach(([id,p])=>{
+  if(!p||p.activo===false||!(p.nombre||'').toLocaleLowerCase('es').includes(q))return;
+  const stock=packAvailable(p);if(f==='stock'&&stock<=0)return;if(f==='agotados'&&stock>0)return;
+  const sold=Object.values(sales).filter(v=>v?.tipo==='pack'&&v.packId===id).reduce((n,v)=>n+Number(v.cantidad||0),0);
+  rows.push({key:'pack:'+id,type:'pack',id,p,name:p.nombre||'',stock,price:Number(p.precio)||0,sold,reserved:0});
+ });
+ const sorters={
+  'name-asc':(a,b)=>a.name.localeCompare(b.name,'es'),
+  'name-desc':(a,b)=>b.name.localeCompare(a.name,'es'),
+  'stock-desc':(a,b)=>b.stock-a.stock,
+  'stock-asc':(a,b)=>a.stock-b.stock,
+  'price-desc':(a,b)=>b.price-a.price,
+  'price-asc':(a,b)=>a.price-b.price,
+  'sold-desc':(a,b)=>b.sold-a.sold,
+  'sold-asc':(a,b)=>a.sold-b.sold
+ };
+ if(sort==='manual'){
+  const rank=new Map(productOrder.map((key,index)=>[key,index]));
+  rows.sort((a,b)=>(rank.get(a.key)??999999)-(rank.get(b.key)??999999)||a.name.localeCompare(b.name,'es'));
+ }else rows.sort(sorters[sort]||sorters['name-asc']);
+ lastOwnRows=rows.map(r=>r.key);
+ const htmlRows=rows.map(r=>{
+  if(r.type==='producto'){
+   const p=r.p,id=r.id;
+   return `<tr draggable="true" data-order-key="${esc(r.key)}" ondragstart="dragOwnStart(event)" ondragover="dragOwnOver(event)" ondrop="dragOwnDrop(event)" ondragend="dragOwnEnd(event)"><td>${p.imagen?`<img src="${esc(p.imagen)}">`:'—'}</td><td><strong>${esc(p.nombre)}</strong><div class="muted">Producto · inventario propio <span class="drag-label">↕ Arrastrar</span></div></td><td><input id="stock-${id}" type="number" min="0" step="1" value="${Number(p.stock||0)}" style="width:72px;padding:8px;border:1px solid #dbe4f0;border-radius:8px"><button class="btn-light" onclick="saveStock('${id}')">Guardar</button></td><td>${Number(p.reservados||0)}</td><td>${Number(p.vendidos||0)}</td><td><strong>${money(p.precioVenta)}</strong><br><button class="btn-light" onclick="editPrice('${id}')">Editar precio</button></td><td><div class="actions"><input id="qty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad"><button class="btn-green" onclick="sell('${id}')">Vender</button><button class="btn-amber" onclick="reserve('${id}')">Reservar</button></div></td></tr>`;
+  }
+  const p=r.p, id=r.id, first=ownProducts[p.items?.[0]?.productoId];
+  const detail=(p.items||[]).map(it=>`${esc(ownProducts[it.productoId]?.nombre||'Producto')} × ${Number(it.cantidad||1)}`).join(' · ');
+  return `<tr draggable="true" data-order-key="${esc(r.key)}" ondragstart="dragOwnStart(event)" ondragover="dragOwnOver(event)" ondrop="dragOwnDrop(event)" ondragend="dragOwnEnd(event)"><td>${first?.imagen?`<img src="${esc(first.imagen)}">`:'📦'}</td><td><strong>📦 ${esc(p.nombre)}</strong><div class="muted">Pack · ${detail} <span class="drag-label">↕ Arrastrar</span></div></td><td><strong>${r.stock>0?r.stock+' packs':'SIN STOCK'}</strong></td><td>—</td><td>${r.sold}</td><td><strong>${money(p.precio)}</strong><br><span class="muted">Precio del pack</span></td><td><div class="actions"><input id="packqty-${id}" type="number" min="1" step="1" value="1" aria-label="Cantidad de packs"><button class="btn-green" ${r.stock<1?'disabled':''} onclick="sellPack('${id}')">Vender pack</button><button class="btn-light" onclick="cambiarVista('packs')">Editar pack</button></div></td></tr>`;
+ });
+ $('ownTable').innerHTML=htmlRows.length?`<table><thead><tr><th>Foto</th><th>Producto</th><th>Stock</th><th>Reservados</th><th>Vendidos</th><th>Tu precio</th><th>Operaciones</th></tr></thead><tbody>${htmlRows.join('')}</tbody></table>`:'<div class="empty">No hay productos ni packs en tu inventario. Importa productos o crea un pack.</div>';
+ $('sortHint').textContent=sort==='manual'?'Puedes arrastrar las filas para guardar tu propio orden. El orden manual se guarda en tu cuenta de administrador.':'Orden automático activo. Selecciona “Orden manual” para arrastrar y guardar tu propio orden.';
 };
+window.dragOwnStart=(event)=>{
+ if(($('ownSort')?.value||'manual')!=='manual'){event.preventDefault();return;}
+ const row=event.currentTarget;draggedOwnKey=row.dataset.orderKey;
+ event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',draggedOwnKey);
+ row.classList.add('dragging');
+};
+window.dragOwnOver=(event)=>{
+ if(($('ownSort')?.value||'manual')!=='manual')return;
+ event.preventDefault();event.dataTransfer.dropEffect='move';
+};
+window.dragOwnDrop=async(event)=>{
+ if(($('ownSort')?.value||'manual')!=='manual')return;
+ event.preventDefault();
+ const target=event.currentTarget.dataset.orderKey;
+ const source=draggedOwnKey||event.dataTransfer.getData('text/plain');
+ if(!source||!target||source===target)return;
+ const order=lastOwnRows.filter(key=>key!==source);
+ const targetIndex=order.indexOf(target);
+ order.splice(targetIndex<0?order.length:targetIndex,0,source);
+ const allKeys=[...order];
+ productOrder=allKeys;
+ try{await set(ref(db,'negocios/admin/ordenProductos'),productOrder);message('Orden de productos guardado.');}
+ catch(e){message('No se pudo guardar el orden: '+e.message,true);}
+ renderOwn();
+};
+window.dragOwnEnd=(event)=>{event.currentTarget.classList.remove('dragging');draggedOwnKey=null;};
+
 window.saveStock=async id=>{if(!admin())return;const n=Math.floor(Number($(`stock-${id}`).value));if(!Number.isFinite(n)||n<0)return message('Stock no válido.',true);try{await update(ref(db,`negocios/admin/productos/${id}`),{stock:n,updatedAt:Date.now()});message('Stock propio actualizado.')}catch(e){message(e.message,true)}};
 window.editPrice=async id=>{if(!admin())return;const p=ownProducts[id];const v=prompt(`Tu precio de venta para ${p.nombre} (€):`,Number(p.precioVenta||0).toFixed(2));if(v===null)return;const n=Number(v.replace(',','.'));if(!Number.isFinite(n)||n<0)return message('Precio no válido.',true);try{await update(ref(db,`negocios/admin/productos/${id}`),{precioVenta:n,updatedAt:Date.now()});message('Tu precio de venta se ha actualizado.')}catch(e){message(e.message,true)}};
 function quantity(id){const n=Math.floor(Number($(`qty-${id}`)?.value||1));return Number.isFinite(n)&&n>0?n:0}
