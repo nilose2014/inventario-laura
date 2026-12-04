@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Inventario Emilia Online · v1.0.1</title>
+  <title>Inventario Emilia Online · v1.0.2</title>
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="stylesheet" href="styles.css">
 
@@ -50,7 +50,7 @@
     <img src="logo.png" class="logo-app" alt="3d">
     <div class="app-header-text">
       <h2>🛍️ 3d</h2>
-      <p class="hero-subtitle">Inventario · Ventas · QR · Stock · Fotos · Backup · Logs · v1.0.1</p>
+      <p class="hero-subtitle">Inventario · Ventas · QR · Stock · Fotos · Backup · Logs · v1.0.2</p>
     </div>
   </div>
 
@@ -198,7 +198,7 @@
         <button onclick="abrirStock()" class="stock-btn">📦 Stock</button>
         <button onclick="abrirNovedades()" class="stock-btn">✨ Novedades</button>
         <button onclick="abrirCatalogo()" class="catalogo-btn">📉 Abrir catálogo</button>
-      <button id="btnNegocioAdmin" class="nav-admin-only" onclick="mostrarNegocioAdmin()" style="display:none">🛒 Vender (Administrador)</button>
+      <button id="btnNegocioAdmin" class="nav-admin-only" onclick="window.location.href='vender-admin.html'" style="display:none">🛒 Vender (Administrador)</button>
         <button onclick="descargarCatalogo()" class="catalogo-download-btn">⬇️ Descargar catálogo</button>
         <button onclick="descargarTodosLosQR()" class="zip-btn">⬇️ Descargar todos los QR</button>
         <button onclick="modificarPrecioEmiliaGlobal()" id="precioGlobalBtnTop">💷 Precio Emilia global</button>
@@ -336,7 +336,7 @@
       <button onclick="abrirStock()" class="stock-btn">📦 Stock</button>
       <button onclick="abrirNovedades()" class="stock-btn">✨ Novedades</button>
       <button onclick="abrirCatalogo()" class="catalogo-btn">📉 Abrir catálogo</button>
-      <button id="btnNegocioAdmin" class="nav-admin-only" onclick="mostrarNegocioAdmin()" style="display:none">🛒 Vender (Administrador)</button>
+      <button id="btnNegocioAdmin" class="nav-admin-only" onclick="window.location.href='vender-admin.html'" style="display:none">🛒 Vender (Administrador)</button>
       <button onclick="descargarCatalogo()" class="catalogo-download-btn">⬇️ Descargar catálogo</button>
       <button onclick="descargarTodosLosQR()" class="zip-btn">⬇️ Descargar todos los QR</button>
       <button onclick="logout()">🔐 Cambiar usuario</button>
@@ -363,43 +363,7 @@
       </div>
     </div>
 
-  <section class="card card-elevated hidden" id="negocioAdminSection">
-    <div class="section-head">
-      <div>
-        <h3>🛒 Vender · Negocio del administrador</h3>
-        <p>Inventario, precios y ventas independientes. Los movimientos de esta zona no modifican los datos de Emilia.</p>
-      </div>
-      <button type="button" class="red" onclick="ocultarNegocioAdmin()">Cerrar</button>
-    </div>
-    <div class="admin-business-summary">
-      <div><span>Productos propios</span><strong id="adminBusinessCount">0</strong></div>
-      <div><span>Unidades disponibles</span><strong id="adminBusinessStock">0</strong></div>
-      <div><span>Unidades vendidas</span><strong id="adminBusinessSold">0</strong></div>
-      <div><span>Ingresos propios</span><strong id="adminBusinessRevenue">0,00 €</strong></div>
-    </div>
-    <div class="admin-business-grid">
-      <div class="admin-business-panel">
-        <h4>📚 Importar desde el catálogo general</h4>
-        <p>Se muestran productos publicados y ocultos del índice. Importarlos crea una ficha propia y no copia ni comparte su stock.</p>
-        <div class="admin-business-toolbar">
-          <input id="adminCatalogSearch" type="search" placeholder="Buscar producto..." oninput="renderCatalogoAdmin()">
-          <select id="adminCatalogFilter" onchange="renderCatalogoAdmin()">
-            <option value="todos">Todos los productos</option><option value="visibles">Publicados</option><option value="ocultos">Ocultos del index</option><option value="noImportados">Pendientes de importar</option>
-          </select>
-        </div>
-        <div id="adminCatalogList" class="admin-business-list"></div>
-      </div>
-      <div class="admin-business-panel">
-        <h4>📦 Mi inventario y ventas</h4>
-        <p>Define tu propio stock y precio. La venta descuenta exclusivamente las unidades de este inventario.</p>
-        <div id="adminOwnProducts" class="admin-business-list"></div>
-      </div>
-    </div>
-    <div class="admin-business-panel admin-sales-history">
-      <h4>🧾 Historial de mis ventas</h4>
-      <div id="adminSalesHistory" class="admin-sales-table-wrap"><p class="admin-business-empty">Todavía no hay ventas registradas.</p></div>
-    </div>
-  </section>
+  
   </div>
 </div>
 
