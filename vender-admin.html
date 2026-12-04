@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vender · Administrador · v1.0.5</title>
+<title>Vender · Administrador · v1.0.6</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#eef3ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#dbe4f0;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--shadow:0 14px 32px rgba(15,23,42,.09)}
@@ -105,7 +105,8 @@ const ADMIN_EMAIL='nilose2014@gmail.com';
 const appFirebase=initializeApp(firebaseConfig);
 const db=getDatabase(appFirebase);
 const auth=getAuth(appFirebase);
-let catalog={}, ownProducts={}, sales={}, reservations={}, packs={}, view='ventas', listenersStarted=false;\nconst hiddenStockSyncInFlight=new Set();
+let catalog={}, ownProducts={}, sales={}, reservations={}, packs={}, view='ventas', listenersStarted=false;
+const hiddenStockSyncInFlight=new Set();
 
 const $=id=>document.getElementById(id);
 const money=n=>`${Number(n||0).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})} €`;
