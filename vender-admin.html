@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vender · Administrador · v1.1.1</title>
+<title>Vender · Administrador · v1.1.2</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#eef3ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#dbe4f0;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--shadow:0 14px 32px rgba(15,23,42,.09)}
@@ -69,7 +69,7 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
             <label>Nombre del producto<input id="manualProductName" type="text" maxlength="120" placeholder="Ej. Llavero personalizado"></label>
             <label>Stock inicial<input id="manualProductStock" type="number" min="0" step="1" value="0"></label>
             <label>Tu precio de venta (€)<input id="manualProductPrice" type="number" min="0" step="0.01" value="0"></label>
-            <label>Imagen (URL, opcional)<input id="manualProductImage" type="url" placeholder="https://..."></label>
+            <label>Imagen del producto (opcional)<input id="manualProductImage" type="file" accept="image/*"></label>
           </div>
           <div class="actions"><button class="btn-green" onclick="createManualProduct()">Guardar producto</button><button class="btn-light" onclick="toggleManualProductForm(false)">Cancelar</button></div>
         </section><p class="muted" id="sortHint">Puedes arrastrar las filas para guardar tu propio orden. El orden manual se guarda en tu cuenta de administrador.</p>
@@ -117,6 +117,7 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getDatabase, ref, onValue, set, update, push, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBYKEUjEi8TDwJ79l1QU67BNAPn7QOsKV4",
@@ -131,6 +132,7 @@ const ADMIN_EMAIL='nilose2014@gmail.com';
 const appFirebase=initializeApp(firebaseConfig);
 const db=getDatabase(appFirebase);
 const auth=getAuth(appFirebase);
+const storage=getStorage(appFirebase);
 let catalog={}, ownProducts={}, sales={}, reservations={}, packs={}, productOrder=[], view='ventas', listenersStarted=false, draggedOwnKey=null, lastOwnRows=[];
 const hiddenStockSyncInFlight=new Set();
 
@@ -227,19 +229,32 @@ window.createManualProduct=async()=>{
  const nombre=$('manualProductName').value.trim();
  const stock=Number($('manualProductStock').value);
  const precioVenta=Number(String($('manualProductPrice').value).replace(',','.'));
- const imagen=$('manualProductImage').value.trim();
+ const imageFile=$('manualProductImage').files?.[0]||null;
  if(!nombre)return message('Escribe el nombre del producto.',true);
  if(!Number.isInteger(stock)||stock<0)return message('El stock inicial debe ser un número entero igual o mayor que cero.',true);
  if(!Number.isFinite(precioVenta)||precioVenta<0)return message('El precio de venta no es válido.',true);
- if(imagen){try{const u=new URL(imagen);if(!['http:','https:'].includes(u.protocol))throw new Error();}catch{return message('La URL de la imagen no es válida.',true);}}
- const record={nombre,stock,precioVenta:Number(precioVenta.toFixed(2)),imagen,stockInicialManual:true,origen:'manual',reservados:0,vendidos:0,activo:true,createdAt:Date.now(),updatedAt:Date.now()};
+ if(imageFile){
+  if(!imageFile.type.startsWith('image/'))return message('Selecciona un archivo de imagen válido.',true);
+  if(imageFile.size>5*1024*1024)return message('La imagen no puede superar los 5 MB.',true);
+ }
  try{
+  let imagen='';
+  if(imageFile){
+   const safeName=imageFile.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100)||'imagen';
+   const imageRef=storageRef(storage,`negocios/admin/productos/${auth.currentUser.uid}/${Date.now()}_${safeName}`);
+   await uploadBytes(imageRef,imageFile,{contentType:imageFile.type});
+   imagen=await getDownloadURL(imageRef);
+  }
+  const record={nombre,stock,precioVenta:Number(precioVenta.toFixed(2)),imagen,stockInicialManual:true,origen:'manual',reservados:0,vendidos:0,activo:true,createdAt:Date.now(),updatedAt:Date.now()};
   const productRef=push(ref(db,'negocios/admin/productos'));
   await set(productRef,record);
   $('manualProductName').value='';$('manualProductStock').value='0';$('manualProductPrice').value='0';$('manualProductImage').value='';
   toggleManualProductForm(false);
   message(`Producto "${nombre}" añadido a tu inventario.`);
- }catch(e){message('No se pudo añadir el producto: '+e.message,true);}
+ }catch(error){
+  console.error('[Vender Admin] No se pudo guardar el producto o subir su imagen:',error);
+  message(error?.code==='storage/unauthorized'?'No hay permisos de Firebase Storage para subir imágenes. Revisa las reglas de Storage.':'No se pudo guardar el producto. Comprueba la conexión y los permisos de Firebase Storage.',true);
+ }
 };
 window.importProduct=async sourceId=>{
  if(!admin())return;
