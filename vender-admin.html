@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vender · Administrador · v1.1.2</title>
+<title>Vender · Administrador · v1.1.4</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#eef3ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#dbe4f0;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--shadow:0 14px 32px rgba(15,23,42,.09)}
@@ -107,6 +107,13 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
       <div class="modal-action"><h3>📌 Reservar</h3><input id="modalReserveQty" type="number" min="1" step="1" value="1"><button class="btn-amber" onclick="modalReserve()">Crear reserva</button></div>
       <div class="modal-action"><h3>📦 Editar existencias</h3><input id="modalStock" type="number" min="0" step="1"><button class="btn-light" onclick="modalSaveStock()">Guardar stock</button></div>
       <div class="modal-action"><h3>💶 Editar precio de venta</h3><input id="modalPrice" type="number" min="0" step="0.01"><button class="btn-light" onclick="modalSavePrice()">Guardar precio</button></div>
+    </div>
+    <div id="modalEditProduct" class="modal-action" style="margin-top:14px">
+      <h3>✏️ Editar producto</h3>
+      <label>Nombre del producto<input id="modalEditName" type="text" maxlength="120"></label>
+      <label>Cambiar imagen (opcional)<input id="modalEditImage" type="file" accept="image/*"></label>
+      <p class="muted">Si no seleccionas una imagen, se conservará la actual.</p>
+      <button class="btn-light" onclick="saveProductDetails()">Guardar cambios del producto</button>
     </div>
     <div id="modalDeleteProduct" class="modal-action" style="border-color:#fecaca;background:#fff7f7;margin-top:14px"><h3>🗑️ Eliminar producto</h3><p class="muted">El producto se eliminará de tu inventario. El historial de ventas se conservará.</p><button class="btn-red" onclick="deleteCurrentProduct()">Eliminar producto</button></div>
     <div class="modal-sales"><h3>Ventas de este producto</h3><div id="modalSalesList"></div></div>
@@ -458,6 +465,9 @@ window.openProductModal=(type,id)=>{
  $('modalProductStock').textContent=isPack?`Disponibilidad: ${stock>0?stock+' packs':'SIN STOCK'}`:`Stock: ${stock} · Reservados: ${Number(p.reservados||0)} · Vendidos: ${Number(p.vendidos||0)}`;
  $('modalProductPrice').textContent=`Tu precio: ${money(isPack?p.precio:p.precioVenta)}`;
  $('modalQty').value='1';$('modalReserveQty').value='1';
+ $('modalEditName').value=p.nombre||'';
+ $('modalEditImage').value='';
+ $('modalEditProduct').style.display=isPack?'none':'block';
  $('modalStock').value=isPack?'':Number(p.stock||0);
  $('modalPrice').value=Number(isPack?p.precio:p.precioVenta||0);
  ['modalReserveQty','modalStock','modalPrice'].forEach(id=>$(''+id).closest('.modal-action').style.display=isPack?'none':'block');
@@ -477,6 +487,33 @@ window.deleteSaleFromModal=async saleId=>{
   $('modalSalesList').innerHTML=renderModalSales(activeModalType,activeModalId);
   const p=activeModalType==='pack'?packs[activeModalId]:ownProducts[activeModalId];
   if(p){const stock=activeModalType==='pack'?packAvailable(p):Number(p.stock||0);$('modalProductStock').textContent=activeModalType==='pack'?`Disponibilidad: ${stock>0?stock+' packs':'SIN STOCK'}`:`Stock: ${stock} · Reservados: ${Number(p.reservados||0)} · Vendidos: ${Number(p.vendidos||0)}`;}
+ }
+};
+
+window.saveProductDetails=async()=>{
+ if(!admin()||activeModalType!=='producto'||!activeModalId)return;
+ const p=ownProducts[activeModalId];if(!p)return;
+ const nombre=$('modalEditName').value.trim();
+ const imageFile=$('modalEditImage').files?.[0]||null;
+ if(!nombre)return message('El nombre del producto no puede estar vacío.',true);
+ if(imageFile){
+  if(!imageFile.type.startsWith('image/'))return message('Selecciona un archivo de imagen válido.',true);
+  if(imageFile.size>5*1024*1024)return message('La imagen no puede superar los 5 MB.',true);
+ }
+ try{
+  const changes={nombre,updatedAt:Date.now()};
+  if(imageFile){
+   const safeName=imageFile.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100)||'imagen';
+   const imageRef=storageRef(storage,`negocios/admin/productos/${auth.currentUser.uid}/${Date.now()}_${safeName}`);
+   await uploadBytes(imageRef,imageFile,{contentType:imageFile.type});
+   changes.imagen=await getDownloadURL(imageRef);
+  }
+  await update(ref(db,`negocios/admin/productos/${activeModalId}`),changes);
+  $('modalEditImage').value='';
+  message('Producto actualizado correctamente.');
+ }catch(error){
+  console.error('[Vender Admin] No se pudo editar el producto:',error);
+  message(error?.code==='storage/unauthorized'?'Firebase Storage no permite subir la nueva imagen. Revisa sus reglas.':'No se pudieron guardar los cambios del producto: '+error.message,true);
  }
 };
 
