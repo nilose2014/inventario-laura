@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Vender · Administrador · v1.1.4</title>
+<title>Vender · Administrador · v1.1.5</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
 :root{--bg:#eef3ff;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#dbe4f0;--blue:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--shadow:0 14px 32px rgba(15,23,42,.09)}
@@ -14,7 +14,7 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
 .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
 .login{max-width:460px;margin:10vh auto}.login input{width:100%;margin:7px 0;padding:12px;border:1px solid var(--border);border-radius:9px}
 .status{padding:12px;border-radius:10px;background:#eff6ff;color:#1d4ed8;margin-bottom:14px}.status.error{background:#fee2e2;color:#991b1b}
-.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.metric{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px}.metric span{display:block;color:var(--muted);font-size:13px;font-weight:700}.metric strong{display:block;font-size:23px;margin-top:5px}
+.summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}.metric{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px}.metric span{display:block;color:var(--muted);font-size:13px;font-weight:700}.metric strong{display:block;font-size:23px;margin-top:5px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button{background:#e2e8f0;color:#334155}.tabs button.active{background:var(--blue);color:#fff}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.toolbar input,.toolbar select{padding:10px;border:1px solid var(--border);border-radius:9px;min-width:170px}.toolbar input{flex:1}
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:900px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #e8edf5;vertical-align:middle}th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}td img{width:58px;height:58px;object-fit:cover;border-radius:9px;background:#f1f5f9}.product-name{font-weight:800}.muted{color:var(--muted);font-size:12px}.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.actions input{width:65px;padding:8px;border:1px solid var(--border);border-radius:8px}.btn-green{background:var(--green)}.btn-red{background:var(--red)}.btn-amber{background:var(--amber)}.btn-light{background:#e2e8f0;color:#334155}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed #cbd5e1;border-radius:12px}
@@ -47,6 +47,7 @@ button{border:0;border-radius:10px;padding:10px 13px;font-weight:700;cursor:poin
     <div class="summary">
       <div class="metric"><span>Productos en mi catálogo</span><strong id="metricProducts">0</strong></div>
       <div class="metric"><span>Stock disponible</span><strong id="metricStock">0</strong></div>
+      <div class="metric"><span>Valor del inventario</span><strong id="metricInventoryValue">0,00 €</strong></div>
       <div class="metric"><span>Unidades vendidas</span><strong id="metricSold">0</strong></div>
       <div class="metric"><span>Ingresos de mis ventas</span><strong id="metricRevenue">0,00 €</strong></div>
     </div>
@@ -448,6 +449,14 @@ function renderMetrics(){
  const ps=Object.values(ownProducts),ss=Object.values(sales);
  $('metricProducts').textContent=ps.length;
  $('metricStock').textContent=ps.reduce((a,p)=>a+Number(p?.stock||0),0);
+ // Valor a precio de venta propio; se excluyen packs para no duplicar existencias.
+ const inventoryValue=Object.values(ownProducts).reduce((total,p)=>{
+  if(!p||p.activo===false)return total;
+  const units=Math.max(0,Number(p.stock)||0);
+  const price=Math.max(0,Number(p.precioVenta)||0);
+  return total+units*price;
+ },0);
+ $('metricInventoryValue').textContent=money(inventoryValue);
  $('metricSold').textContent=ps.reduce((a,p)=>a+Number(p?.vendidos||0),0);
  $('metricRevenue').textContent=money(ss.reduce((a,s)=>a+Number(s?.total||0),0));
 }
